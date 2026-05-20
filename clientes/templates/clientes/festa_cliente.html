@@ -1,0 +1,289 @@
+{% extends 'clientes/base.html' %}
+
+{% block content %}
+<section class="festa-grid">
+    <article id="resumo-festa" class="form-card">
+        <div class="card-head">
+            <h2>{{ cliente.nome_completo }}</h2>
+            <div class="task-acoes">
+                {% if not cliente.finalizada %}
+                    <form method="post" action="{% url 'clientes:finalizar_festa' cliente.id %}">
+                        {% csrf_token %}
+                        <button class="btn" type="submit">Finalizar festa</button>
+                    </form>
+                {% else %}
+                    <span class="badge ok">Festa finalizada</span>
+                {% endif %}
+            </div>
+        </div>
+        <p class="cliente-data">Data da festa: {{ cliente.data_festa|date:'d/m/Y' }}{% if cliente.hora_festa %} as {{ cliente.hora_festa|time:'H:i' }}{% endif %}</p>
+        <p class="helper-text">Defina o valor da festa e acompanhe o progresso pelos checklists abaixo.</p>
+        {% if cliente.finalizada %}
+            <p class="vazio">Festa finalizada. Edicoes bloqueadas.</p>
+        {% endif %}
+
+        {% if mostrar_form_contrato %}
+            <form method="post" class="form-grid compact">
+                {% csrf_token %}
+                <input type="hidden" name="action" value="salvar_contrato">
+                <div class="campo">
+                    <label for="{{ contrato_form.valor_total_contrato.id_for_label }}">{% if eh_aluguel %}Valor total do aluguel{% else %}Valor total do contrato{% endif %}</label>
+                    {{ contrato_form.valor_total_contrato }}
+                    {% if contrato_form.valor_total_contrato.errors %}
+                        <small class="erro">{{ contrato_form.valor_total_contrato.errors|striptags }}</small>
+                    {% endif %}
+                </div>
+                <button class="btn" type="submit">Salvar valor</button>
+            </form>
+        {% else %}
+            <div class="valor-fixo compact">
+                <p class="cliente-data">{% if eh_aluguel %}Valor total do aluguel definido{% else %}Valor total do contrato definido{% endif %}</p>
+                <strong>R$ {{ valor_total_contrato|floatformat:2 }}</strong>
+                {% if not cliente.finalizada %}
+                    <a class="btn ghost" href="{% url 'clientes:festa_cliente' cliente.id %}?editar_contrato=1">{% if eh_aluguel %}Editar valor do aluguel{% else %}Editar valor do contrato{% endif %}</a>
+                {% endif %}
+            </div>
+        {% endif %}
+
+        <div class="resumo-grid">
+            <article class="resumo-item">
+                <p>{% if eh_aluguel %}Total aluguel{% else %}Total contrato{% endif %}</p>
+                <strong>R$ {{ valor_total_contrato|floatformat:2 }}</strong>
+            </article>
+            <article class="resumo-item">
+                <p>Total concluido</p>
+                <strong>R$ {{ total_concluido|floatformat:2 }}</strong>
+            </article>
+            <article class="resumo-item destaque {% if valor_restante < 0 %}negativo{% endif %}">
+                <p>Valor restante</p>
+                <strong>R$ {{ valor_restante|floatformat:2 }}</strong>
+            </article>
+        </div>
+    </article>
+
+    <article id="checklists" class="form-card">
+        <nav class="tabs tabs-internas" aria-label="Checklists da festa">
+            {% if 'fornecedores' in abas_disponiveis %}
+            <a class="tab {% if aba_interna == 'fornecedores' %}active{% endif %}" href="{% url 'clientes:festa_cliente' cliente.id %}?aba_interna=fornecedores#checklists">Fornecedores</a>
+            {% endif %}
+            <a class="tab {% if aba_interna == 'materiais' %}active{% endif %}" href="{% url 'clientes:festa_cliente' cliente.id %}?aba_interna=materiais#checklists">Materiais</a>
+            {% if 'colaboradores' in abas_disponiveis %}
+            <a class="tab {% if aba_interna == 'colaboradores' %}active{% endif %}" href="{% url 'clientes:festa_cliente' cliente.id %}?aba_interna=colaboradores#checklists">Colaboradores</a>
+            {% endif %}
+        </nav>
+
+        {% if aba_interna == 'fornecedores' %}
+            <h2>Checklist de fornecedores</h2>
+            <p class="helper-text">Cadastre os fornecedores e marque como pago para manter o controle financeiro.</p>
+            {% if not cliente.finalizada %}
+                <form method="post" class="form-grid compact task-form">
+                    {% csrf_token %}
+                    <input type="hidden" name="action" value="adicionar_fornecedor">
+                    <div class="campo">
+                        <label for="{{ fornecedor_form.nome_fornecedor.id_for_label }}">Nome do fornecedor</label>
+                        {{ fornecedor_form.nome_fornecedor }}
+                        {% if fornecedor_form.nome_fornecedor.errors %}
+                            <small class="erro">{{ fornecedor_form.nome_fornecedor.errors|striptags }}</small>
+                        {% endif %}
+                    </div>
+                    <div class="campo">
+                        <label for="{{ fornecedor_form.valor.id_for_label }}">Valor do fornecedor</label>
+                        {{ fornecedor_form.valor }}
+                        {% if fornecedor_form.valor.errors %}
+                            <small class="erro">{{ fornecedor_form.valor.errors|striptags }}</small>
+                        {% endif %}
+                    </div>
+                    <div class="check-campo">
+                        <label for="{{ fornecedor_form.pago.id_for_label }}">Ja foi pago?</label>
+                        {{ fornecedor_form.pago }}
+                    </div>
+                    <button class="btn" type="submit">Adicionar fornecedor</button>
+                </form>
+            {% endif %}
+
+            {% if fornecedores %}
+                <div class="tasks-lista">
+                    {% for task in fornecedores %}
+                        <article class="task-item {% if task.concluido %}concluida{% endif %}">
+                            <div>
+                                <p class="cliente-nome">{{ task.nome_fornecedor }}</p>
+                                <p class="cliente-data">R$ {{ task.valor|floatformat:2 }}</p>
+                            </div>
+                            <div class="task-badges">
+                                <span class="badge {% if task.pago %}ok{% else %}warn{% endif %}">
+                                    {% if task.pago %}Pago{% else %}Nao pago{% endif %}
+                                </span>
+                                <span class="badge {% if task.concluido %}ok{% else %}muted{% endif %}">
+                                    {% if task.concluido %}Concluido{% else %}Pendente{% endif %}
+                                </span>
+                            </div>
+                            {% if not cliente.finalizada %}
+                                <div class="task-acoes">
+                                    <form method="post" action="{% url 'clientes:alternar_task_pago' cliente.id task.id %}">
+                                        {% csrf_token %}
+                                        <button class="btn ghost" type="submit">
+                                            {% if task.pago %}Marcar como nao pago{% else %}Marcar como pago{% endif %}
+                                        </button>
+                                    </form>
+                                    <a class="btn ghost" href="{% url 'clientes:editar_task' cliente.id task.id %}">Editar</a>
+                                    <a class="btn danger" href="{% url 'clientes:excluir_task' cliente.id task.id %}">Excluir</a>
+                                </div>
+                            {% endif %}
+                        </article>
+                    {% endfor %}
+                </div>
+            {% else %}
+                <p class="vazio">Nenhum fornecedor adicionado no checklist.</p>
+            {% endif %}
+
+            <p class="cliente-data">Total de fornecedores: R$ {{ total_fornecedores|floatformat:2 }}</p>
+        {% elif aba_interna == 'materiais' %}
+            <h2>{% if eh_aluguel %}Pecas do aluguel{% else %}Checklist de materiais{% endif %}</h2>
+            <p class="helper-text">{% if eh_aluguel %}Cadastre as pecas alugadas e informe quando devem ser devolvidas.{% else %}Adicione os materiais necessarios e marque o andamento conforme finalizar.{% endif %}</p>
+            {% if not cliente.finalizada %}
+                <form method="post" class="form-grid compact task-form-material">
+                    {% csrf_token %}
+                    <input type="hidden" name="action" value="adicionar_material">
+                    <div class="campo">
+                        <label for="{{ material_form.nome_item.id_for_label }}">{% if eh_aluguel %}Peca que sera alugada{% else %}Nome do material ou peca{% endif %}</label>
+                        {{ material_form.nome_item }}
+                        {% if material_form.nome_item.errors %}
+                            <small class="erro">{{ material_form.nome_item.errors|striptags }}</small>
+                        {% endif %}
+                    </div>
+                    {% if eh_aluguel %}
+                        <div class="campo">
+                            <label for="{{ material_form.data_devolucao.id_for_label }}">Data de devolucao</label>
+                            {{ material_form.data_devolucao }}
+                            {% if material_form.data_devolucao.errors %}
+                                <small class="erro">{{ material_form.data_devolucao.errors|striptags }}</small>
+                            {% endif %}
+                        </div>
+                        <div class="campo">
+                            <label for="{{ material_form.hora_devolucao.id_for_label }}">Hora de devolucao</label>
+                            {{ material_form.hora_devolucao }}
+                            {% if material_form.hora_devolucao.errors %}
+                                <small class="erro">{{ material_form.hora_devolucao.errors|striptags }}</small>
+                            {% endif %}
+                        </div>
+                    {% endif %}
+                    <button class="btn" type="submit">Adicionar material</button>
+                </form>
+            {% endif %}
+
+            {% if materiais %}
+                <div class="tasks-lista">
+                    {% for item in materiais %}
+                        <article class="task-item {% if item.concluido %}concluida{% endif %}">
+                            <div>
+                                <p class="cliente-nome">{{ item.nome_item }}</p>
+                            </div>
+                            <div class="task-badges">
+                                <span class="badge {% if item.concluido %}ok{% else %}muted{% endif %}">
+                                    {% if eh_aluguel %}
+                                        {% if item.concluido %}Entregue{% else %}Pendente{% endif %}
+                                    {% else %}
+                                        {% if item.concluido %}Concluido{% else %}Pendente{% endif %}
+                                    {% endif %}
+                                </span>
+                            </div>
+                            {% if eh_aluguel and item.data_devolucao %}
+                                <p class="cliente-data">Devolucao: {{ item.data_devolucao|date:'d/m/Y' }}{% if item.hora_devolucao %} as {{ item.hora_devolucao|time:'H:i' }}{% endif %}</p>
+                                <div class="task-badges">
+                                    <span class="badge deadline-{{ item.status_devolucao }}">{{ item.status_devolucao_label }}</span>
+                                </div>
+                            {% endif %}
+                            {% if not cliente.finalizada %}
+                                <div class="task-acoes">
+                                    <form method="post" action="{% url 'clientes:alternar_material_concluido' cliente.id item.id %}">
+                                        {% csrf_token %}
+                                        <button class="btn ghost" type="submit">
+                                            {% if eh_aluguel %}
+                                                {% if item.concluido %}Marcar como nao entregue{% else %}Marcar como entregue{% endif %}
+                                            {% else %}
+                                                {% if item.concluido %}Desfazer risco{% else %}Riscar item{% endif %}
+                                            {% endif %}
+                                        </button>
+                                    </form>
+                                    <a class="btn ghost" href="{% url 'clientes:editar_material_task' cliente.id item.id %}">Editar</a>
+                                    <a class="btn danger" href="{% url 'clientes:excluir_material_task' cliente.id item.id %}">Excluir</a>
+                                </div>
+                            {% endif %}
+                        </article>
+                    {% endfor %}
+                </div>
+            {% else %}
+                <p class="vazio">{% if eh_aluguel %}Nenhuma peca adicionada para aluguel.{% else %}Nenhum material adicionado no checklist.{% endif %}</p>
+            {% endif %}
+            {% if eh_aluguel %}
+                <p class="cliente-data">Total de pecas alugadas: {{ total_pecas_alugadas }}</p>
+            {% endif %}
+        {% else %}
+            <h2>Checklist de colaboradores</h2>
+            <p class="helper-text">Inclua cada colaborador e acompanhe quem ja foi pago.</p>
+            {% if not cliente.finalizada %}
+                <form method="post" class="form-grid compact task-form-material">
+                    {% csrf_token %}
+                    <input type="hidden" name="action" value="adicionar_colaborador">
+                    <div class="campo">
+                        <label for="{{ colaborador_form.nome_colaborador.id_for_label }}">Nome do colaborador</label>
+                        {{ colaborador_form.nome_colaborador }}
+                        {% if colaborador_form.nome_colaborador.errors %}
+                            <small class="erro">{{ colaborador_form.nome_colaborador.errors|striptags }}</small>
+                        {% endif %}
+                    </div>
+                    <div class="campo">
+                        <label for="{{ colaborador_form.valor.id_for_label }}">Valor</label>
+                        {{ colaborador_form.valor }}
+                        {% if colaborador_form.valor.errors %}
+                            <small class="erro">{{ colaborador_form.valor.errors|striptags }}</small>
+                        {% endif %}
+                    </div>
+                    <div class="check-campo">
+                        <label for="{{ colaborador_form.pago.id_for_label }}">Ja foi pago?</label>
+                        {{ colaborador_form.pago }}
+                    </div>
+                    <button class="btn" type="submit">Adicionar colaborador</button>
+                </form>
+            {% endif %}
+
+            {% if colaboradores %}
+                <div class="tasks-lista">
+                    {% for item in colaboradores %}
+                        <article class="task-item {% if item.concluido %}concluida{% endif %}">
+                            <div>
+                                <p class="cliente-nome">{{ item.nome_colaborador }}</p>
+                                <p class="cliente-data">R$ {{ item.valor|floatformat:2 }}</p>
+                            </div>
+                            <div class="task-badges">
+                                <span class="badge {% if item.pago %}ok{% else %}warn{% endif %}">
+                                    {% if item.pago %}Pago{% else %}Nao pago{% endif %}
+                                </span>
+                                <span class="badge {% if item.concluido %}ok{% else %}muted{% endif %}">
+                                    {% if item.concluido %}Concluido{% else %}Pendente{% endif %}
+                                </span>
+                            </div>
+                            {% if not cliente.finalizada %}
+                                <div class="task-acoes">
+                                    <form method="post" action="{% url 'clientes:alternar_colaborador_pago' cliente.id item.id %}">
+                                        {% csrf_token %}
+                                        <button class="btn ghost" type="submit">
+                                            {% if item.pago %}Marcar como nao pago{% else %}Marcar como pago{% endif %}
+                                        </button>
+                                    </form>
+                                    <a class="btn ghost" href="{% url 'clientes:editar_colaborador_task' cliente.id item.id %}">Editar</a>
+                                    <a class="btn danger" href="{% url 'clientes:excluir_colaborador_task' cliente.id item.id %}">Excluir</a>
+                                </div>
+                            {% endif %}
+                        </article>
+                    {% endfor %}
+                </div>
+            {% else %}
+                <p class="vazio">Nenhum colaborador adicionado no checklist.</p>
+            {% endif %}
+
+            <p class="cliente-data">Total de colaboradores: R$ {{ total_colaboradores|floatformat:2 }}</p>
+        {% endif %}
+    </article>
+</section>
+{% endblock %}

@@ -1,0 +1,28 @@
+{% extends 'clientes/base.html' %}
+
+{% block content %}
+<section class="form-card small-card">
+    <h2>Editar fornecedor</h2>
+    <p class="cliente-data">Cliente: {{ cliente.nome_completo }}</p>
+    <p class="helper-text">Atualize os dados e salve para manter o checklist da festa em dia.</p>
+    <p class="helper-text">Atualize os dados e salve para manter o checklist da festa em dia.</p>
+
+    <form method="post" class="form-grid">
+        {% csrf_token %}
+        {% for field in form %}
+            <div class="campo">
+                <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+                {{ field }}
+                {% if field.errors %}
+                    <small class="erro">{{ field.errors|striptags }}</small>
+                {% endif %}
+            </div>
+        {% endfor %}
+        <div class="acoes">
+            <a class="btn ghost" href="{% url 'clientes:painel' %}?aba={{ cliente.tipo_evento }}">Clientes</a>
+            <a class="btn ghost" href="{% url 'clientes:festa_cliente' cliente.id %}">Cancelar</a>
+            <button class="btn" type="submit">Salvar alteracoes</button>
+        </div>
+    </form>
+</section>
+{% endblock %}

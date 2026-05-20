@@ -1,0 +1,219 @@
+{% extends 'clientes/base.html' %}
+
+{% block content %}
+<section class="dashboard-grid">
+    <article class="form-card">
+        <h2>Dashboard financeiro</h2>
+        <p class="cliente-data">Visao geral com foco no valor restante dos contratos por categoria.</p>
+
+        <div class="resumo-grid dashboard-kpis">
+            <article class="resumo-item">
+                <p>Clientes ativos</p>
+                <strong>{{ total_clientes }}</strong>
+            </article>
+            <article class="resumo-item">
+                <p>Festas em andamento</p>
+                <strong>{{ total_em_andamento }}</strong>
+            </article>
+            <article class="resumo-item">
+                <p>Festas finalizadas</p>
+                <strong>{{ total_finalizadas }}</strong>
+            </article>
+            <article class="resumo-item destaque">
+                <p>Ticket medio por cliente</p>
+                <strong>R$ {{ ticket_medio|floatformat:2 }}</strong>
+            </article>
+        </div>
+
+        <div class="resumo-grid dashboard-cards">
+            {% for item in totais %}
+                <article class="resumo-item">
+                    <p>{{ item.label }} (restante)</p>
+                    <strong>R$ {{ item.total|floatformat:2 }}</strong>
+                </article>
+            {% endfor %}
+            <article class="resumo-item destaque">
+                <p>Total restante geral</p>
+                <strong>R$ {{ total_geral|floatformat:2 }}</strong>
+            </article>
+        </div>
+    </article>
+
+    <article class="form-card">
+        <h2>Proximos eventos</h2>
+        <p class="cliente-data">Agenda das proximas festas a partir de hoje.</p>
+        {% if proximos_eventos %}
+            <div class="tasks-lista">
+                {% for cliente in proximos_eventos %}
+                    <article class="task-item">
+                        <p class="cliente-nome">{{ cliente.nome_completo }}</p>
+                        <p class="cliente-data">{{ cliente.get_tipo_evento_display }} - {{ cliente.data_festa|date:'d/m/Y' }}{% if cliente.hora_festa %} as {{ cliente.hora_festa|time:'H:i' }}{% endif %}</p>
+                        <a class="btn ghost" href="{% url 'clientes:festa_cliente' cliente.id %}">Abrir festa</a>
+                    </article>
+                {% endfor %}
+            </div>
+        {% else %}
+            <p class="vazio">Nenhum evento futuro cadastrado.</p>
+        {% endif %}
+    </article>
+
+    <article class="form-card">
+        <h2>Conversao por status</h2>
+        <p class="cliente-data">Acompanhe o percentual de festas concluidas em relacao as festas em andamento.</p>
+
+        <div class="status-progress-lista">
+            <div class="status-progress-item">
+                <div class="status-progress-head">
+                    <span>Finalizadas</span>
+                    <strong>{{ percentual_finalizadas|floatformat:1 }}%</strong>
+                </div>
+                <div class="status-progress-track">
+                    <div class="status-progress-fill finalizadas" style="width: {{ percentual_finalizadas|floatformat:2 }}%;"></div>
+                </div>
+            </div>
+            <div class="status-progress-item">
+                <div class="status-progress-head">
+                    <span>Em andamento</span>
+                    <strong>{{ percentual_em_andamento|floatformat:1 }}%</strong>
+                </div>
+                <div class="status-progress-track">
+                    <div class="status-progress-fill andamento" style="width: {{ percentual_em_andamento|floatformat:2 }}%;"></div>
+                </div>
+            </div>
+        </div>
+    </article>
+
+    <article class="form-card">
+        <h2>Grafico de barras por categoria</h2>
+        <div class="chart-wrap">
+            <canvas id="barChart" class="chart-canvas" width="900" height="380" aria-label="Grafico de barras"></canvas>
+        </div>
+    </article>
+
+    <article class="form-card">
+        <h2>Grafico de pizza (3 categorias)</h2>
+        <div class="pizza-grid">
+            <div class="chart-wrap">
+                <canvas id="pieChart" class="chart-canvas" width="420" height="420" aria-label="Grafico de pizza"></canvas>
+            </div>
+            <div class="legenda-lista" aria-label="Legenda do grafico de pizza">
+                {% for item in totais %}
+                    <div class="legenda-item">
+                        <span class="legenda-cor" style="background: {{ item.cor }};"></span>
+                        <span class="legenda-texto">{{ item.label }} - R$ {{ item.total|floatformat:2 }} ({{ item.percentual_total|floatformat:1 }}%)</span>
+                    </div>
+                {% endfor %}
+            </div>
+        </div>
+    </article>
+</section>
+
+{{ chart_data|json_script:"dashboard-chart-data" }}
+<script>
+(() => {
+    const raw = document.getElementById('dashboard-chart-data');
+    if (!raw) return;
+    const data = JSON.parse(raw.textContent || '[]');
+    if (!Array.isArray(data) || data.length === 0) return;
+
+    const drawBarChart = () => {
+        const canvas = document.getElementById('barChart');
+        if (!canvas) return;
+        const ctx = canvas.getContext('2d');
+        const dpr = window.devicePixelRatio || 1;
+        const cssWidth = canvas.clientWidth || 900;
+        const cssHeight = 380;
+        canvas.width = Math.floor(cssWidth * dpr);
+        canvas.height = Math.floor(cssHeight * dpr);
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        ctx.clearRect(0, 0, cssWidth, cssHeight);
+
+        const max = Math.max(...data.map(i => i.total), 1);
+        const chartTop = 24;
+        const chartBottom = cssHeight - 44;
+        const chartHeight = chartBottom - chartTop;
+        const barWidth = Math.min(140, Math.floor((cssWidth - 120) / data.length));
+        const gap = Math.max(20, Math.floor((cssWidth - (barWidth * data.length) - 80) / (data.length - 1 || 1)));
+        const startX = 40;
+
+        ctx.strokeStyle = '#4b3c14';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(30, chartBottom);
+        ctx.lineTo(cssWidth - 30, chartBottom);
+        ctx.stroke();
+
+        data.forEach((item, index) => {
+            const x = startX + index * (barWidth + gap);
+            const h = Math.max(6, (item.total / max) * chartHeight);
+            const y = chartBottom - h;
+
+            ctx.fillStyle = item.cor;
+            ctx.fillRect(x, y, barWidth, h);
+
+            ctx.strokeStyle = '#0f0f0f';
+            ctx.lineWidth = 1;
+            ctx.strokeRect(x, y, barWidth, h);
+
+            ctx.fillStyle = '#f4e7c3';
+            ctx.font = '700 13px Trebuchet MS, Segoe UI, sans-serif';
+            ctx.textAlign = 'center';
+            ctx.fillText(`R$ ${item.total.toFixed(2).replace('.', ',')}`, x + barWidth / 2, y - 8);
+
+            ctx.fillStyle = '#c5b27a';
+            ctx.font = '700 12px Trebuchet MS, Segoe UI, sans-serif';
+            ctx.fillText(item.label, x + barWidth / 2, chartBottom + 18);
+        });
+    };
+
+    const drawPieChart = () => {
+        const canvas = document.getElementById('pieChart');
+        if (!canvas) return;
+        const ctx = canvas.getContext('2d');
+        const dpr = window.devicePixelRatio || 1;
+        const size = Math.min(canvas.clientWidth || 320, 360);
+        canvas.width = Math.floor(size * dpr);
+        canvas.height = Math.floor(size * dpr);
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        ctx.clearRect(0, 0, size, size);
+
+        const total = data.reduce((acc, item) => acc + item.total, 0);
+        const cx = size / 2;
+        const cy = size / 2;
+        const radius = (size / 2) - 18;
+
+        if (total <= 0) {
+            ctx.fillStyle = '#232323';
+            ctx.beginPath();
+            ctx.arc(cx, cy, radius, 0, Math.PI * 2);
+            ctx.fill();
+            return;
+        }
+
+        let start = -Math.PI / 2;
+        data.forEach(item => {
+            const angle = (item.total / total) * Math.PI * 2;
+            ctx.beginPath();
+            ctx.moveTo(cx, cy);
+            ctx.arc(cx, cy, radius, start, start + angle);
+            ctx.closePath();
+            ctx.fillStyle = item.cor;
+            ctx.fill();
+            start += angle;
+        });
+
+        ctx.fillStyle = '#141414';
+        ctx.beginPath();
+        ctx.arc(cx, cy, radius * 0.48, 0, Math.PI * 2);
+        ctx.fill();
+    };
+
+    drawBarChart();
+    drawPieChart();
+    window.addEventListener('resize', () => {
+        drawBarChart();
+        drawPieChart();
+    });
+})();
+</script>
+{% endblock %}

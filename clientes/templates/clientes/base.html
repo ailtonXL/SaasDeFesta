@@ -1,0 +1,67 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SaasDeFestas</title>
+    <link rel="stylesheet" href="{% static 'clientes/css/styles.css' %}">
+</head>
+<body>
+    <header class="topo">
+        <a class="brand-link" href="{% url 'clientes:painel' %}">
+            <div class="brand-wrap">
+                <p class="brand-kicker">Gestao de eventos</p>
+                <h1>SaasDeFestas</h1>
+            </div>
+        </a>
+        <div class="topo-acoes">
+            {% if user.is_authenticated %}
+                <span class="user-pill">{{ user.username }}</span>
+                <a class="btn ghost" href="{% url 'clientes:dashboard' %}">Dashboard</a>
+                <a class="btn ghost" href="{% url 'clientes:painel' %}?aba={{ aba_ativa|default:'casamento' }}">Clientes</a>
+                <a class="btn" href="{% url 'clientes:cadastro_cliente' %}?aba={{ aba_ativa|default:'casamento' }}">Novo cliente</a>
+                <a class="btn ghost" href="{% url 'logout' %}">Sair</a>
+            {% else %}
+                <a class="btn" href="{% url 'login' %}">Entrar</a>
+            {% endif %}
+            <button id="theme-toggle" class="btn ghost theme-toggle" type="button" aria-label="Alternar tema">Modo claro</button>
+        </div>
+    </header>
+
+    <main class="conteudo">
+        {% if messages %}
+            <div class="mensagens" role="status" aria-live="polite">
+                {% for message in messages %}
+                    <div class="mensagem {% if message.tags %}{{ message.tags }}{% endif %}">{{ message }}</div>
+                {% endfor %}
+            </div>
+        {% endif %}
+        {% block content %}{% endblock %}
+    </main>
+
+    <script>
+    (() => {
+        const root = document.documentElement;
+        const button = document.getElementById('theme-toggle');
+        if (!button) return;
+
+        const getStoredTheme = () => localStorage.getItem('theme-preference');
+        const applyTheme = (theme) => {
+            root.setAttribute('data-theme', theme);
+            button.textContent = theme === 'dark' ? 'Modo claro' : 'Modo escuro';
+        };
+
+        const stored = getStoredTheme();
+        const initialTheme = stored === 'light' ? 'light' : 'dark';
+        applyTheme(initialTheme);
+
+        button.addEventListener('click', () => {
+            const nextTheme = root.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+            localStorage.setItem('theme-preference', nextTheme);
+            applyTheme(nextTheme);
+        });
+    })();
+    </script>
+</body>
+</html>

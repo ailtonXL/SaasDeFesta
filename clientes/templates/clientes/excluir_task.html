@@ -1,0 +1,18 @@
+{% extends 'clientes/base.html' %}
+
+{% block content %}
+<section class="form-card small-card">
+    <h2>Confirmar exclusao</h2>
+    <p>Voce realmente deseja excluir este fornecedor do checklist?</p>
+    <p class="helper-text">Use esta acao apenas se o fornecedor nao fizer mais parte da festa.</p>
+    <p class="cliente-data"><strong>Fornecedor:</strong> {{ task.nome_fornecedor }}</p>
+    <p class="cliente-data"><strong>Valor:</strong> R$ {{ task.valor|floatformat:2 }}</p>
+
+    <form method="post" class="acoes">
+        {% csrf_token %}
+        <a class="btn ghost" href="{% url 'clientes:painel' %}?aba={{ cliente.tipo_evento }}">Clientes</a>
+        <a class="btn ghost" href="{% url 'clientes:festa_cliente' cliente.id %}">Cancelar</a>
+        <button class="btn danger" type="submit">Excluir fornecedor</button>
+    </form>
+</section>
+{% endblock %}

@@ -1,0 +1,17 @@
+{% extends 'clientes/base.html' %}
+
+{% block content %}
+<section class="form-card small-card">
+    <h2>Confirmar exclusao</h2>
+    <p>{% if cliente.tipo_evento == 'aluguel' %}Voce realmente deseja excluir esta peca do aluguel?{% else %}Voce realmente deseja excluir este material do checklist?{% endif %}</p>
+    <p class="helper-text">A exclusao remove este item do planejamento desta festa.</p>
+    <p class="cliente-data"><strong>{% if cliente.tipo_evento == 'aluguel' %}Peca{% else %}Item{% endif %}:</strong> {{ task.nome_item }}</p>
+
+    <form method="post" class="acoes">
+        {% csrf_token %}
+        <a class="btn ghost" href="{% url 'clientes:painel' %}?aba={{ cliente.tipo_evento }}">Clientes</a>
+        <a class="btn ghost" href="{% url 'clientes:festa_cliente' cliente.id %}?aba_interna=materiais">Cancelar</a>
+        <button class="btn danger" type="submit">{% if cliente.tipo_evento == 'aluguel' %}Excluir peca{% else %}Excluir material{% endif %}</button>
+    </form>
+</section>
+{% endblock %}

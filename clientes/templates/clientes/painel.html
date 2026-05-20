@@ -1,0 +1,123 @@
+{% extends 'clientes/base.html' %}
+
+{% block content %}
+<section class="tabs-card">
+    {% if proximos_compromissos %}
+        <div class="alerta-proximo-compromisso">
+            <h2>Compromissos na proxima 1 hora</h2>
+            <div class="lista-alertas">
+                {% for compromisso in proximos_compromissos %}
+                    <a class="cliente-link" href="{% url 'clientes:festa_cliente' compromisso.id %}">
+                        <article class="cliente-item destaque-alerta">
+                            <p class="cliente-nome">{{ compromisso.nome }}</p>
+                            <p class="cliente-data">{{ compromisso.tipo }} - {{ compromisso.data_hora|date:'d/m/Y H:i' }}</p>
+                        </article>
+                    </a>
+                {% endfor %}
+            </div>
+        </div>
+    {% endif %}
+
+    <nav class="tabs" aria-label="Tipos de evento">
+        {% for tipo in tipos_evento %}
+            <a
+                class="tab {% if aba_ativa == tipo.value %}active{% endif %}"
+                href="{% url 'clientes:painel' %}?aba={{ tipo.value }}"
+            >
+                {{ tipo.label }}
+            </a>
+        {% endfor %}
+    </nav>
+
+    <div class="section-head">
+        <div>
+            <h2 class="section-title">Lista de clientes</h2>
+            <p class="helper-text">Escolha a aba do evento, filtre por nome/data e toque no cliente para abrir os detalhes.</p>
+        </div>
+    </div>
+
+    <form method="get" class="busca-form">
+        <input type="hidden" name="aba" value="{{ aba_ativa }}">
+        <div class="campo">
+            <label for="id_busca">Pesquisar por nome</label>
+            <input id="id_busca" type="text" name="busca" value="{{ busca }}" placeholder="Digite o nome do cliente">
+        </div>
+        <div class="campo">
+            <label for="id_data_festa">Pesquisar por data da festa</label>
+            <input id="id_data_festa" type="date" name="data_festa" value="{{ data_festa_busca }}">
+        </div>
+        <div class="task-acoes">
+            <button class="btn" type="submit">Pesquisar</button>
+            <a class="btn ghost" href="{% url 'clientes:painel' %}?aba={{ aba_ativa }}">Limpar</a>
+        </div>
+    </form>
+
+    <div class="painel-aba show">
+        <h2>
+            {% for tipo in tipos_evento %}
+                {% if aba_ativa == tipo.value %}
+                    {{ tipo.label }}
+                {% endif %}
+            {% endfor %}
+            <span class="contador-pill">{{ clientes_aba_ativa|length }} cliente{{ clientes_aba_ativa|length|pluralize }}</span>
+        </h2>
+        {% if clientes_aba_ativa %}
+            <div class="lista-clientes">
+                {% for cliente in clientes_aba_ativa %}
+                    <a class="cliente-link" href="{% url 'clientes:festa_cliente' cliente.id %}">
+                        <article class="cliente-item {% if cliente.finalizada %}finalizada{% endif %}">
+                            <p class="cliente-nome">{{ cliente.nome_completo }}</p>
+                            <p class="cliente-data">Dia da festa: {{ cliente.data_festa|date:'d/m/Y' }}{% if cliente.hora_festa %} as {{ cliente.hora_festa|time:'H:i' }}{% endif %}</p>
+                            <div class="task-badges">
+                                <span class="badge deadline-{{ cliente.status_data_festa }}">{{ cliente.status_data_festa_label }}</span>
+                            </div>
+                            {% if cliente.finalizada %}
+                                <p class="cliente-data">Festa finalizada</p>
+                            {% endif %}
+                        </article>
+                    </a>
+                {% endfor %}
+            </div>
+        {% else %}
+            <p class="vazio">Nenhum cliente encontrado para os filtros desta aba.</p>
+            <a class="btn ghost" href="{% url 'clientes:painel' %}?aba={{ aba_ativa }}">Limpar filtros</a>
+        {% endif %}
+    </div>
+</section>
+
+{{ alertas_navegador|json_script:'alertas-proximos-compromissos' }}
+<script>
+(() => {
+    const dataNode = document.getElementById('alertas-proximos-compromissos');
+    if (!dataNode || typeof Notification === 'undefined') return;
+    const alertas = JSON.parse(dataNode.textContent || '[]');
+    if (!Array.isArray(alertas) || alertas.length === 0) return;
+
+    const notificar = () => {
+        alertas.forEach((alerta) => {
+            const chave = `compromisso-notificado-${alerta.id}-${alerta.data_hora}`;
+            if (sessionStorage.getItem(chave)) {
+                return;
+            }
+            new Notification('Compromisso proximo', {
+                body: `${alerta.nome} - ${alerta.tipo} em ${alerta.data_hora}`,
+            });
+            sessionStorage.setItem(chave, '1');
+        });
+    };
+
+    if (Notification.permission === 'granted') {
+        notificar();
+        return;
+    }
+
+    if (Notification.permission !== 'denied') {
+        Notification.requestPermission().then((permission) => {
+            if (permission === 'granted') {
+                notificar();
+            }
+        });
+    }
+})();
+</script>
+{% endblock %}

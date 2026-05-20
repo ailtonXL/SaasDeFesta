@@ -1,0 +1,41 @@
+{% extends 'clientes/base.html' %}
+
+{% block content %}
+<section class="form-card small-card">
+    <h2>{% if cliente.tipo_evento == 'aluguel' %}Editar peca do aluguel{% else %}Editar material{% endif %}</h2>
+    <p class="cliente-data">Cliente: {{ cliente.nome_completo }}</p>
+    <p class="helper-text">Revise os dados da peca/material e salve para atualizar o planejamento.</p>
+
+    <form method="post" class="form-grid">
+        {% csrf_token %}
+        <div class="campo">
+            <label for="{{ form.nome_item.id_for_label }}">{{ form.nome_item.label }}</label>
+            {{ form.nome_item }}
+            {% if form.nome_item.errors %}
+                <small class="erro">{{ form.nome_item.errors|striptags }}</small>
+            {% endif %}
+        </div>
+        {% if cliente.tipo_evento == 'aluguel' %}
+            <div class="campo">
+                <label for="{{ form.data_devolucao.id_for_label }}">{{ form.data_devolucao.label }}</label>
+                {{ form.data_devolucao }}
+                {% if form.data_devolucao.errors %}
+                    <small class="erro">{{ form.data_devolucao.errors|striptags }}</small>
+                {% endif %}
+            </div>
+            <div class="campo">
+                <label for="{{ form.hora_devolucao.id_for_label }}">{{ form.hora_devolucao.label }}</label>
+                {{ form.hora_devolucao }}
+                {% if form.hora_devolucao.errors %}
+                    <small class="erro">{{ form.hora_devolucao.errors|striptags }}</small>
+                {% endif %}
+            </div>
+        {% endif %}
+        <div class="acoes">
+            <a class="btn ghost" href="{% url 'clientes:painel' %}?aba={{ cliente.tipo_evento }}">Clientes</a>
+            <a class="btn ghost" href="{% url 'clientes:festa_cliente' cliente.id %}?aba_interna=materiais">Cancelar</a>
+            <button class="btn" type="submit">Salvar alteracoes</button>
+        </div>
+    </form>
+</section>
+{% endblock %}
